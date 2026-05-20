@@ -121,6 +121,23 @@ button.fantasma {
 
 /* TODO-S10-CSS-01: Agrega clases visuales para salida de error, advertencia, éxito e información. */
 /* Sugerencia: usa las variables --error, --advertencia, --exito y --info. */
+.salida.error {
+  border-color: var(--error);
+  background: #fff4f2;
+  color: var(--error);
+}
+
+.salida.advertencia {
+  border-color: var(--advertencia);
+  background: #fff8e6;
+  color: var(--advertencia);
+}
+
+.salida.exito {
+  border-color: var(--exito);
+  background: #eef8f0;
+  color: var(--exito);
+}
 
 .tabla-contenedor {
   overflow-x: auto;

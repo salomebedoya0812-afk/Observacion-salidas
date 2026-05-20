@@ -71,14 +71,115 @@ function obtenerDatosFormulario() {
   };
 }
 
+const nombresCampo = {
+  dia: "dia o fecha",
+  leche: "litros de leche",
+  maiz: "kilos de maiz",
+  responsable: "responsable"
+};
+
+function obtenerCamposVacios(datos) {
+  return Object.keys(datos).filter((campo) => datos[campo].trim() === "");
+}
+
+function obtenerCantidades(datos) {
+  return {
+    leche: Number(datos.leche),
+    maiz: Number(datos.maiz)
+  };
+}
+
+function listarCampos(campos) {
+  return campos.map((campo) => nombresCampo[campo]).join(", ");
+}
+
 // TODO-S10-JS-01: Esta función genera una salida inicial, pero todavía no valida bien.
 // Problema intencional: suma textos y acepta datos inválidos como si fueran correctos.
 function procesarRegistro(datos) {
-  const total = datos.leche + datos.maiz;
+  const camposVacios = obtenerCamposVacios(datos);
+
+  if (camposVacios.length > 0) {
+    return {
+      tipo: "error",
+      codigo: "campo_vacio",
+      mensaje: `Error: completa los campos obligatorios: ${listarCampos(camposVacios)}.`,
+      entrada: datos,
+      campos: camposVacios,
+      total: null
+    };
+  }
+
+  const cantidades = obtenerCantidades(datos);
+  const camposNoNumericos = Object.keys(cantidades).filter((campo) => Number.isNaN(cantidades[campo]));
+
+  if (camposNoNumericos.length > 0) {
+    return {
+      tipo: "error",
+      codigo: "cantidad_no_numerica",
+      mensaje: `Error: ${listarCampos(camposNoNumericos)} debe contener solo numeros validos.`,
+      entrada: datos,
+      campos: camposNoNumericos,
+      total: null
+    };
+  }
+
+  const camposNegativos = Object.keys(cantidades).filter((campo) => cantidades[campo] < 0);
+
+  if (camposNegativos.length > 0) {
+    return {
+      tipo: "error",
+      codigo: "cantidad_negativa",
+      mensaje: `Error: ${listarCampos(camposNegativos)} no puede ser negativo.`,
+      entrada: datos,
+      campos: camposNegativos,
+      total: null
+    };
+  }
+
+  const total = cantidades.leche + cantidades.maiz;
+  const camposEnCero = Object.keys(cantidades).filter((campo) => cantidades[campo] === 0);
+
+  if (camposEnCero.length > 0) {
+    return {
+      tipo: "advertencia",
+      codigo: "cantidad_cero",
+      mensaje: `Advertencia: ${listarCampos(camposEnCero)} esta en cero. Total reportado: ${total}.`,
+      entrada: datos,
+      campos: camposEnCero,
+      total
+    };
+  }
+
+  const camposBajos = Object.keys(cantidades).filter((campo) => cantidades[campo] > 0 && cantidades[campo] < 5);
+
+  if (camposBajos.length > 0) {
+    return {
+      tipo: "advertencia",
+      codigo: "produccion_baja",
+      mensaje: `Advertencia: ${listarCampos(camposBajos)} registra una produccion baja. Total reportado: ${total}.`,
+      entrada: datos,
+      campos: camposBajos,
+      total
+    };
+  }
+
+  const camposAltos = Object.keys(cantidades).filter((campo) => cantidades[campo] > 1000);
+
+  if (camposAltos.length > 0) {
+    return {
+      tipo: "advertencia",
+      codigo: "cantidad_alta",
+      mensaje: `Advertencia: ${listarCampos(camposAltos)} parece inusualmente alto. Total reportado: ${total}.`,
+      entrada: datos,
+      campos: camposAltos,
+      total
+    };
+  }
 
   return {
     tipo: "exito",
-    mensaje: `Registro procesado. Total reportado: ${total}`,
+    codigo: "registro_valido",
+    mensaje: `Exito: registro procesado para ${datos.dia}. Total reportado: ${total}.`,
     entrada: datos,
     total
   };
@@ -86,20 +187,41 @@ function procesarRegistro(datos) {
 
 // TODO-S10-JS-02: Mejora esta función para explicar el tipo de mensaje generado.
 function interpretarMensaje(resultado) {
-  return "Pendiente: interpreta si el mensaje es error, advertencia o éxito.";
+  switch (resultado.codigo) {
+    case "campo_vacio":
+      return `El sistema detecto informacion incompleta en ${listarCampos(resultado.campos)}; debe pedir esos datos antes de procesar.`;
+    case "cantidad_no_numerica":
+      return `El sistema rechazo ${listarCampos(resultado.campos)} porque no se puede calcular con letras o simbolos no numericos.`;
+    case "cantidad_negativa":
+      return `El sistema bloqueo ${listarCampos(resultado.campos)} porque una produccion negativa no es valida.`;
+    case "cantidad_cero":
+      return `El sistema acepta el registro, pero alerta que ${listarCampos(resultado.campos)} esta en cero y conviene revisar si hubo produccion real.`;
+    case "produccion_baja":
+      return `El sistema acepta el registro con cuidado: ${listarCampos(resultado.campos)} es una cantidad muy baja frente al rango esperado.`;
+    case "cantidad_alta":
+      return `El sistema pide revisar ${listarCampos(resultado.campos)} porque el valor es demasiado alto y puede ser un error de digitacion.`;
+    case "registro_valido":
+      return `El registro es coherente: los campos estan completos, las cantidades son numericas y el total calculado es ${resultado.total}.`;
+    default:
+      return "No hay una interpretacion definida para este resultado.";
+  }
 }
 
 // TODO-S10-JS-03: Mejora esta función para comparar esperado vs. obtenido.
 function validarObjetivo(resultado, esperadoTipo) {
+  const cumple = resultado.tipo === esperadoTipo;
+
   return {
-    cumple: false,
-    detalle: "Pendiente: compara el resultado esperado con el resultado obtenido."
+    cumple,
+    detalle: cumple
+      ? `Cumple: se esperaba ${esperadoTipo} y el sistema obtuvo ${resultado.tipo}.`
+      : `No cumple: se esperaba ${esperadoTipo}, pero el sistema obtuvo ${resultado.tipo}.`
   };
 }
 
 function mostrarSalida(resultado, esperadoTipo = null) {
   elementos.salidaSistema.textContent = resultado.mensaje;
-  elementos.salidaSistema.className = "salida";
+  elementos.salidaSistema.className = `salida ${resultado.tipo}`;
   elementos.interpretacion.textContent = interpretarMensaje(resultado);
 
   if (esperadoTipo) {
@@ -133,7 +255,7 @@ function ejecutarCasosPrueba() {
       <td>Día: ${caso.entrada.dia || "(vacío)"}<br>Leche: ${caso.entrada.leche}<br>Maíz: ${caso.entrada.maiz}<br>Responsable: ${caso.entrada.responsable}</td>
       <td>${caso.esperadoTipo}</td>
       <td>${resultado.tipo}</td>
-      <td>${validacion.cumple ? "Sí" : "No"}</td>
+      <td>${validacion.cumple ? "Si" : "No"}</td>
       <td>${interpretacion}</td>
     `;
     elementos.tablaPruebas.appendChild(fila);
